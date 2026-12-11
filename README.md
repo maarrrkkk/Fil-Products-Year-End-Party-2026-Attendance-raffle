@@ -11,3 +11,10 @@ CSV header: employee_no,name,branch
 The phone camera needs HTTPS (localhost is the only exception). PIN, name search and check-in work without the camera.
 
 Admins add prizes from the Raffle page. Each draw selects an attending employee first; the employee then spins for an available prize number and reveals its name. Staff see prize names only after they are revealed.
+
+
+Login account of this website:
+
+Account	      Email	          Password
+Admin	admin@party.test	Admin@Party2026
+Staff	staff@party.test	Staff@Party2026
