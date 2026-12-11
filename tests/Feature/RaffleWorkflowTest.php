@@ -42,7 +42,8 @@ test('staff can select an employee, draw a hidden prize number, and reveal it', 
 
     $this->get('/raffle')
         ->assertOk()
-        ->assertSee("Prize number: {$prize->id}")
+        ->assertSee('Prize number')
+        ->assertSee((string) $prize->id)
         ->assertDontSee('Coffee Maker');
 
     $this->post('/raffle/reveal')
@@ -52,7 +53,7 @@ test('staff can select an employee, draw a hidden prize number, and reveal it', 
     expect($winner->fresh()->prize)->toBe('Coffee Maker');
     $this->get('/raffle')
         ->assertOk()
-        ->assertSee('All checked-in employees have already been selected.')
+        ->assertSee('All checked-in employees have been selected')
         ->assertDontSee('Spin employee wheel');
 });
 
@@ -80,7 +81,7 @@ test('raffle explains that an employee must be checked in before the employee dr
     $this->actingAs($staff)
         ->get('/raffle')
         ->assertOk()
-        ->assertSee('No employees are checked in yet.')
+        ->assertSee('No employees are checked in yet')
         ->assertDontSee('Spin employee wheel');
 
     $this->post('/raffle/employee')
