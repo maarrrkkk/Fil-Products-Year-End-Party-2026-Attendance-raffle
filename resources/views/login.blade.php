@@ -2,7 +2,9 @@
 @section('title', 'Staff sign in | FIL Products')
 @section('content')
 <div class="login-brand">
-    <span class="brand-mark" aria-hidden="true">F</span>
+    <span class="brand-mark" aria-hidden="true">
+        <img class="brand-mark-image" src="{{ asset('images/image 2.png') }}" alt="">
+    </span>
     <span class="login-brand-copy">
         <strong>FIL Products</strong>
         <small>Year-end celebration 2026</small>

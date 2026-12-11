@@ -16,7 +16,9 @@
         <header class="site-header">
             <div class="site-header-inner">
                 <a class="brand" href="{{ url('/scan') }}" aria-label="FIL Products event portal">
-                    <span class="brand-mark" aria-hidden="true">F</span>
+                    <span class="brand-mark" aria-hidden="true">
+                        <img class="brand-mark-image" src="{{ asset('images/image 2.png') }}" alt="">
+                    </span>
                     <span class="brand-copy">
                         <strong>FIL Products</strong>
                         <small>Year-end celebration</small>
