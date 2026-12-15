@@ -1,34 +1,170 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Employee, Ticket};
+use App\Models\{Attendance, Employee, Ticket};
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
     public function index() {
-        return view('employees', ['employees' => Employee::with('ticket', 'attendance')->orderBy('branch')->orderBy('name')->get()]);
+        return view('employees', ['employees' => Employee::with('ticket', 'attendance', 'winner')->orderBy('branch')->orderBy('name')->get()]);
     }
+
+    public function attendanceState()
+    {
+        $presentEmployeeIds = Attendance::query()->pluck('employee_id')->map(fn ($id) => (int) $id)->values();
+
+        return response()->json([
+            'checkedInCount' => $presentEmployeeIds->count(),
+            'presentEmployeeIds' => $presentEmployeeIds,
+        ]);
+    }
+
     public function store(Request $r) {
-        $d = $r->validate(['employee_no' => 'required|max:50', 'name' => 'required|max:100', 'branch' => 'required|max:100']);
-        Employee::updateOrCreate(['employee_no' => $d['employee_no'], 'branch' => $d['branch']], ['name' => $d['name']]);
+        $d = $r->validate([
+            'employee_no' => 'required|string|max:50',
+            'department' => 'required|string|max:100',
+            'name' => 'required|string|max:100',
+            'position' => 'required|string|max:100',
+            'branch' => 'required|string|max:100',
+        ]);
+        Employee::updateOrCreate(
+            ['employee_no' => $d['employee_no'], 'branch' => $d['branch']],
+            ['department' => $d['department'], 'name' => $d['name'], 'position' => $d['position']]
+        );
         return back()->with('ok', 'Employee saved.');
+    }
+    public function update(Request $r, Employee $employee) {
+        $d = $r->validate([
+            'employee_no' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('employees', 'employee_no')
+                    ->ignore($employee->id)
+                    ->where('branch', $r->input('branch')),
+            ],
+            'department' => 'nullable|string|max:100',
+            'name' => 'required|string|max:100',
+            'position' => 'nullable|string|max:100',
+            'branch' => 'required|string|max:100',
+        ]);
+        $employee->update($d);
+
+        return back()->with('ok', 'Employee updated.');
+    }
+    public function destroy(Request $r, Employee $employee) {
+        $force = $r->input('force') === '1';
+        if (!$this->passwordMatches($r)) {
+            return back()
+                ->withErrors(['password' => 'The password is incorrect.'])
+                ->with('delete_confirmation', [
+                    'url' => route('employees.destroy', $employee),
+                    'label' => $employee->name,
+                    'force' => $force,
+                ]);
+        }
+
+        $deleted = DB::transaction(function () use ($employee, $force) {
+            $employee = Employee::query()->lockForUpdate()->findOrFail($employee->id);
+            $hasLinkedRecords = $employee->ticket()->exists()
+                || $employee->attendance()->exists()
+                || $employee->winner()->exists();
+
+            if ($hasLinkedRecords && !$force) {
+                return false;
+            }
+
+            if ($force) {
+                $employee->winner()->delete();
+                $employee->ticket()->delete();
+                $employee->attendance()->delete();
+            }
+
+            $employee->delete();
+
+            return true;
+        });
+
+        if (!$deleted) {
+            return back()->withErrors('This employee cannot be deleted because a QR ticket, check-in, or raffle win is linked.');
+        }
+
+        return back()->with('ok', $force
+            ? 'Employee and all linked ticket, check-in, and raffle records deleted.'
+            : 'Employee deleted.');
     }
     public function import(Request $r) {
         $r->validate(['csv' => 'required|file|mimes:csv,txt|max:2048']);
-        $f = fopen($r->file('csv')->getRealPath(), 'r');
-        fgetcsv($f); // header row: employee_no,name,branch
-        $saved = $skipped = 0;
-        while (($row = fgetcsv($f)) !== false) {
-            [$no, $name, $branch] = array_map('trim', array_pad($row, 3, ''));
-            if ($no === '' || $name === '' || $branch === '') { $skipped++; continue; }
-            Employee::updateOrCreate(['employee_no' => $no, 'branch' => $branch], ['name' => $name]);
-            $saved++;
+        $file = fopen($r->file('csv')->getRealPath(), 'r');
+        if ($file === false) {
+            return back()->withErrors(['csv' => 'The uploaded CSV could not be opened.']);
         }
-        fclose($f);
+
+        try {
+            $header = fgetcsv($file);
+            if ($header === false) {
+                return back()->withErrors(['csv' => 'The uploaded CSV is empty.']);
+            }
+
+            $columns = [];
+            foreach ($header as $index => $column) {
+                $key = strtolower(preg_replace('/[^a-z0-9]/i', '', trim((string) $column, " \t\n\r\0\x0B\xEF\xBB\xBF")));
+                $field = match ($key) {
+                    'employeeid', 'emoloyeeid', 'employeeno' => 'employee_no',
+                    'department' => 'department',
+                    'name' => 'name',
+                    'position' => 'position',
+                    'branch' => 'branch',
+                    default => null,
+                };
+                if ($field !== null) {
+                    $columns[$field] = $index;
+                }
+            }
+
+            foreach (['employee_no', 'name', 'branch'] as $requiredColumn) {
+                if (!array_key_exists($requiredColumn, $columns)) {
+                    return back()->withErrors(['csv' => 'CSV must include employee ID, name, and branch columns.']);
+                }
+            }
+
+            $saved = $skipped = 0;
+            while (($row = fgetcsv($file)) !== false) {
+                $values = [];
+                foreach ($columns as $field => $index) {
+                    $values[$field] = trim((string) ($row[$index] ?? ''));
+                }
+
+                if ($values['employee_no'] === '' || $values['name'] === '' || $values['branch'] === '') {
+                    $skipped++;
+                    continue;
+                }
+
+                $employeeData = ['name' => $values['name']];
+                foreach (['department', 'position'] as $optionalField) {
+                    if (array_key_exists($optionalField, $columns)) {
+                        $employeeData[$optionalField] = ($values[$optionalField] ?? '') !== ''
+                            ? $values[$optionalField]
+                            : null;
+                    }
+                }
+
+                Employee::updateOrCreate(
+                    ['employee_no' => $values['employee_no'], 'branch' => $values['branch']],
+                    $employeeData
+                );
+                $saved++;
+            }
+        } finally {
+            fclose($file);
+        }
+
         return back()->with('ok', "$saved saved, $skipped skipped.");
     }
     public function generate(Employee $employee) {

@@ -223,6 +223,20 @@ a:hover {
     font-size: 12px;
 }
 
+.developer-credit {
+    margin-left: auto;
+}
+
+.developer-credit a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.developer-credit a:hover {
+    color: var(--ink-700);
+    text-decoration: underline;
+}
+
 .page-heading {
     display: flex;
     align-items: flex-end;
@@ -472,6 +486,18 @@ button.button:active {
     background: #a87623;
 }
 
+.button-danger {
+    border-color: #ead0cd;
+    background: #fff;
+    color: var(--danger);
+}
+
+.button-danger:hover {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: #fff;
+}
+
 .button:disabled,
 button:disabled {
     opacity: .48;
@@ -691,6 +717,11 @@ button:disabled {
     color: #66736c;
 }
 
+.status-pill-gold {
+    background: var(--gold-100);
+    color: #80601f;
+}
+
 .scan-reader {
     max-width: 520px;
     min-height: 160px;
@@ -710,6 +741,33 @@ button:disabled {
     color: var(--ink-500);
     font-size: 13px;
     text-align: center;
+}
+
+.scan-feedback {
+    min-height: 24px;
+    margin: 12px 0 0;
+    color: var(--ink-700);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.scan-feedback[data-state="success"] {
+    color: #2f7048;
+}
+
+.scan-feedback[data-state="notice"] {
+    color: #80601f;
+}
+
+.scan-feedback[data-state="error"] {
+    color: var(--danger);
+}
+
+.attendance-live-status {
+    margin: 5px 0 0;
+    color: var(--ink-500);
+    font-size: 12px;
 }
 
 .employee-result {
@@ -873,6 +931,111 @@ button:disabled {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     clip-path: inset(50%);
+}
+
+.action-dialog {
+    width: min(520px, calc(100% - 28px));
+    max-width: none;
+    max-height: min(90vh, 760px);
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    background: var(--surface);
+    color: var(--ink-900);
+    box-shadow: 0 24px 80px rgb(8 28 20 / 30%);
+}
+
+.action-dialog::backdrop {
+    background: rgb(13 34 25 / 68%);
+    backdrop-filter: blur(2px);
+}
+
+.action-dialog-content {
+    padding: 25px;
+}
+
+.action-dialog-content h2 {
+    margin-bottom: 10px;
+}
+
+.dialog-copy {
+    margin: 0 0 18px;
+    color: var(--ink-500);
+    font-size: 14px;
+}
+
+.dialog-copy strong {
+    color: var(--ink-900);
+    overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 21px;
+}
+
+.dialog-submit {
+    width: 100%;
+    margin-top: 15px;
+}
+
+.form-grid-edit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 18px;
+}
+
+.form-grid-edit .dialog-actions {
+    align-items: flex-end;
+}
+
+.employee-actions,
+.prize-actions {
+    min-width: 150px;
+    display: grid;
+    gap: 8px;
+}
+
+.employee-actions .button,
+.prize-actions .button {
+    width: 100%;
+}
+
+.deletion-note {
+    display: block;
+    max-width: 220px;
+    color: var(--danger);
+    font-size: 11px;
+    line-height: 1.4;
+    text-align: left;
+}
+
+.prize-actions {
+    min-width: 205px;
+}
+
+.prize-edit-form {
+    display: flex;
+    gap: 6px;
+}
+
+.prize-edit-form input {
+    width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 9px;
+    border: 1px solid #d5dfd9;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 12px;
+}
+
+.prize-edit-form .button {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
 }
 
 @media (max-width: 720px) {
@@ -1104,6 +1267,43 @@ button:disabled {
     }
 
     .raffle-stage .button {
+        width: 100%;
+    }
+
+    .action-dialog-content {
+        padding: 21px 17px;
+    }
+
+    .dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .dialog-actions .button {
+        width: 100%;
+    }
+
+    .form-grid-edit {
+        grid-template-columns: 1fr;
+    }
+
+    .employee-actions,
+    .prize-actions {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .deletion-note {
+        max-width: none;
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .prize-edit-form {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .prize-edit-form .button {
         width: 100%;
     }
 

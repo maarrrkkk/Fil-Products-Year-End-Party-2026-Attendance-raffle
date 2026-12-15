@@ -7,10 +7,12 @@
 5. php artisan party:user you@company.com admin   (use "staff" for staff and HR)
 6. php artisan serve
 
-CSV header: employee_no,name,branch
+Employee CSV columns: EmployeeID,Department,Name,Position,Branch. The importer also accepts the supplied misspelling `EmoloyeeID` and older `employee_no,name,branch` files.
 The phone camera needs HTTPS (localhost is the only exception). PIN, name search and check-in work without the camera.
 
-Admins add prizes from the Raffle page. Each draw selects an attending employee first; the employee then spins for an available prize number and reveals its name. Staff see prize names only after they are revealed.
+Staff and admins add raffle numbers by quantity from the Raffle page. Each draw selects an attending employee first; the employee then spins for an available number to complete the round. New raffle slots are number-only; the prize-name reveal step is no longer used.
+
+Staff and admins can edit employee records and manage the raffle numbers. Deletion requires the current account password. Normal employee deletion is blocked when tickets, check-ins, or raffle records are linked; double-click the same Delete button to force-delete the employee and those records. A linked raffle number is then available again. Numbers assigned in a draw cannot be deleted. The employee roster shows attendance and raffle-win status.
 
 
 Login account of this website:

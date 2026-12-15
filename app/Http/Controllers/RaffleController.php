@@ -9,46 +9,73 @@ class RaffleController extends Controller
 {
     public function index(Request $r) {
         $this->authorizeRaffle($r);
-        $currentWinner = $r->session()->get('raffle_winner_id')
-            ? Winner::with(['employee', 'prizeRecord'])->find($r->session()->get('raffle_winner_id'))
-            : null;
-
-        if ($currentWinner && $currentWinner->prize !== 'Pending') {
-            $r->session()->forget('raffle_winner_id');
-            $currentWinner = null;
-        }
+        $currentWinner = Winner::with('employee')
+            ->where('prize', 'Pending')
+            ->latest('id')
+            ->first();
 
         return view('raffle', [
             'present' => Attendance::count(),
             'eligibleCount' => Employee::has('attendance')->doesntHave('winner')->count(),
             'winners' => Winner::with('employee')->latest('id')->get(),
-            'prizes' => Prize::orderBy('id')->get(),
+            'prizes' => Prize::withCount('winners')->orderBy('id')->get(),
+            'availablePrizeCount' => Prize::whereDoesntHave('winners')->count(),
             'currentWinner' => $currentWinner,
         ]);
+    }
+
+    public function preview(Request $r)
+    {
+        $this->authorizeRaffle($r);
+
+        return view('raffle-preview', ['initialState' => $this->previewStateData()]);
+    }
+
+    public function previewState(Request $r)
+    {
+        $this->authorizeRaffle($r);
+
+        return response()->json($this->previewStateData());
     }
 
     public function drawEmployee(Request $r)
     {
         $this->authorizeRaffle($r);
-        if ($r->session()->has('raffle_winner_id')) {
-            return redirect('/raffle')->withErrors('Finish the current prize draw first.');
-        }
-        if (!Prize::whereDoesntHave('winners')->exists()) {
-            return redirect('/raffle')->withErrors('No unclaimed prizes are available.');
-        }
+        $result = DB::transaction(function () {
+            $availablePrize = Prize::whereDoesntHave('winners')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
 
-        $winner = DB::transaction(function () {
+            if (!$availablePrize) {
+                return ['error' => 'No unclaimed raffle numbers are available.'];
+            }
+
+            if (Winner::where('prize', 'Pending')->exists()) {
+                return ['error' => 'Finish the active raffle draw before selecting another employee.'];
+            }
+
             $employee = Employee::has('attendance')
                 ->doesntHave('winner')
                 ->inRandomOrder()
                 ->lockForUpdate()
                 ->first();
 
-            return $employee
-                ? Winner::create(['employee_id' => $employee->id, 'prize' => 'Pending'])
-                : null;
+            if (!$employee) {
+                return ['winner' => null];
+            }
+
+            return ['winner' => Winner::create([
+                'employee_id' => $employee->id,
+                'prize' => 'Pending',
+            ])];
         });
 
+        if (isset($result['error'])) {
+            return redirect('/raffle')->withErrors($result['error']);
+        }
+
+        $winner = $result['winner'];
         if (!$winner) {
             $message = Attendance::count() === 0
                 ? 'No employees are checked in yet. Check in employees before spinning the employee wheel.'
@@ -57,84 +84,117 @@ class RaffleController extends Controller
             return redirect('/raffle')->withErrors($message);
         }
 
-        $r->session()->put('raffle_winner_id', $winner->id);
-
-        return redirect('/raffle')->with('ok', 'Employee selected. The employee can now spin for a prize number.');
+        return redirect('/raffle')->with('ok', 'Employee selected. The employee can now spin for a raffle number.');
     }
 
     public function drawPrize(Request $r)
     {
         $this->authorizeRaffle($r);
-        $winner = $this->pendingWinner($r);
+        $winner = $this->pendingWinner();
         if (!$winner) {
             return redirect('/raffle')->withErrors('Select an employee before spinning for a prize.');
         }
         if ($winner->prize_id) {
-            return redirect('/raffle')->withErrors('A prize number has already been selected. Reveal it to finish this draw.');
+            return redirect('/raffle')->withErrors('A raffle number has already been selected for this employee.');
         }
 
-        $prize = DB::transaction(function () use ($winner) {
+        $result = DB::transaction(function () use ($winner) {
+            $winner = Winner::query()->lockForUpdate()->find($winner->id);
+            if (!$winner || $winner->prize !== 'Pending' || $winner->prize_id) {
+                return ['error' => 'This raffle draw has already been completed.'];
+            }
+
             $prize = Prize::whereDoesntHave('winners')
                 ->inRandomOrder()
                 ->lockForUpdate()
                 ->first();
-            if ($prize) {
-                $winner->update(['prize_id' => $prize->id]);
-                return $prize;
+            if (!$prize) {
+                return ['error' => 'No unclaimed raffle numbers are available.'];
             }
 
-            return null;
+            $winner->update([
+                'prize_id' => $prize->id,
+                'prize' => '#'.$prize->id,
+            ]);
+
+            return ['prize' => $prize];
         });
 
-        if (!$prize) {
-            return redirect('/raffle')->withErrors('No unclaimed prizes are available.');
+        if (isset($result['error'])) {
+            return redirect('/raffle')->withErrors($result['error']);
         }
 
-        return redirect('/raffle')->with('ok', 'Prize number selected. Reveal the prize name when ready.');
-    }
+        $prize = $result['prize'];
 
-    public function revealPrize(Request $r)
-    {
-        $this->authorizeRaffle($r);
-        $winner = $this->pendingWinner($r);
-        if (!$winner || !$winner->prize_id) {
-            return redirect('/raffle')->withErrors('Spin for a prize number before revealing its name.');
-        }
-
-        $winner->loadMissing('prizeRecord');
-        if (!$winner->prizeRecord) {
-            return redirect('/raffle')->withErrors('The selected prize is no longer available.');
-        }
-
-        $winner->update(['prize' => $winner->prizeRecord->name]);
-        $r->session()->forget('raffle_winner_id');
-
-        return redirect('/raffle')->with('ok', "Prize revealed: {$winner->prizeRecord->name}. Spin again to select the next employee.");
+        return redirect('/raffle')->with('ok', "Raffle number {$prize->id} selected. Spin again to select the next employee.");
     }
 
     public function storePrize(Request $r)
     {
-        abort_unless($r->user()->role === 'admin', 403);
-        $data = $r->validate(['name' => 'required|string|max:100']);
-        Prize::create($data);
+        $this->authorizeRaffle($r);
+        $data = $r->validate(['quantity' => 'required|integer|min:1']);
+        $remaining = (int) $data['quantity'];
 
-        return back()->with('ok', 'Prize added to the numbered prize list.');
+        DB::transaction(function () use ($remaining) {
+            $timestamp = now();
+            while ($remaining > 0) {
+                $batchSize = min($remaining, 500);
+                $rows = array_fill(0, $batchSize, [
+                    'created_at' => $timestamp,
+                    'updated_at' => $timestamp,
+                ]);
+                DB::table('prizes')->insert($rows);
+                $remaining -= $batchSize;
+            }
+        });
+
+        $quantity = (int) $data['quantity'];
+        $unit = $quantity === 1 ? 'number' : 'numbers';
+        return back()->with('ok', "Added {$quantity} raffle {$unit}.");
     }
 
-    private function pendingWinner(Request $r): ?Winner
+    public function destroyPrize(Request $r, Prize $prize)
     {
-        $winnerId = $r->session()->get('raffle_winner_id');
-        if (!$winnerId) {
-            return null;
+        $this->authorizeRaffle($r);
+        if (!$this->passwordMatches($r)) {
+            return back()
+                ->withErrors(['password' => 'The password is incorrect.'])
+                ->with('delete_confirmation', [
+                    'url' => route('raffle.prizes.destroy', $prize),
+                    'label' => "raffle number #{$prize->id}",
+                ]);
         }
 
-        $winner = Winner::with('prizeRecord')->find($winnerId);
-        if (!$winner || $winner->prize !== 'Pending') {
-            $r->session()->forget('raffle_winner_id');
-            return null;
+        if ($prize->winners()->exists()) {
+            return back()->withErrors('This raffle number cannot be deleted because it is assigned to an active or completed draw.');
         }
 
-        return $winner;
+        $prize->delete();
+
+        return back()->with('ok', 'Raffle number deleted.');
+    }
+
+    private function pendingWinner(): ?Winner
+    {
+        return Winner::where('prize', 'Pending')->latest('id')->first();
+    }
+
+    private function previewStateData(): array
+    {
+        $winner = Winner::with('employee')->latest('id')->first();
+
+        return [
+            'winnerId' => $winner?->id,
+            'employeeName' => $winner?->employee?->name,
+            'number' => $winner?->prize_id,
+            'pending' => $winner?->prize === 'Pending',
+            'availableEmployees' => Employee::has('attendance')
+                ->doesntHave('winner')
+                ->orderBy('name')
+                ->pluck('name')
+                ->values(),
+            'numberCeiling' => (int) (Prize::max('id') ?? 0),
+        ];
     }
 
     private function authorizeRaffle(Request $r): void

@@ -5,7 +5,7 @@
     <div>
         <span class="eyebrow">Attendance desk</span>
         <h1>Employee check-in</h1>
-        <p>Scan a ticket or search by PIN, employee number, or name to mark someone present.</p>
+        <p>Scanning a ticket records attendance immediately. You can also search by PIN, employee number, or name.</p>
     </div>
 </header>
 
@@ -31,20 +31,71 @@
         <div class="card-header">
             <div>
                 <h2>Scan a ticket</h2>
-                <p>Allow camera access, then hold the ticket QR code in view.</p>
+                <p>Allow camera access, then hold each ticket QR code in view. A successful scan marks the employee present automatically.</p>
             </div>
         </div>
         <div class="card-body">
             <p class="scan-instructions">Having trouble with the camera? Search by PIN or employee number above.</p>
             <div class="scan-reader" id="reader" aria-label="QR ticket scanner"></div>
+            <p class="scan-feedback" id="scan-feedback" role="status" aria-live="polite">Ready to scan a ticket.</p>
         </div>
     </section>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
     <script>
         const scanner = new Html5QrcodeScanner('reader', {fps: 10, qrbox: 220});
-        scanner.render(text => {
-            scanner.clear();
-            location.href = @json(url('/scan')) + '?q=' + encodeURIComponent(text);
+        const scanFeedback = document.getElementById('scan-feedback');
+        const checkInUrl = @json(url('/check-in/scan'));
+        const csrfToken = @json(csrf_token());
+        const processedTickets = new Set();
+        let scanInProgress = false;
+        let lastScannedText = '';
+        let lastScannedAt = 0;
+
+        function showScanFeedback(message, state) {
+            scanFeedback.textContent = message;
+            scanFeedback.dataset.state = state;
+        }
+
+        scanner.render(async text => {
+            const now = Date.now();
+            if (scanInProgress || processedTickets.has(text)
+                || (text === lastScannedText && now - lastScannedAt < 3000)) {
+                return;
+            }
+
+            lastScannedText = text;
+            lastScannedAt = now;
+            scanInProgress = true;
+            showScanFeedback('Checking ticket…', 'pending');
+
+            try {
+                const response = await fetch(checkInUrl, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({token: text}),
+                    cache: 'no-store',
+                });
+                if (response.redirected) {
+                    throw new Error('Your session may have expired. Sign in again before scanning.');
+                }
+
+                const result = await response.json();
+                if (!response.ok && !result.alreadyPresent) {
+                    throw new Error(result.message || 'This ticket could not be checked in.');
+                }
+
+                processedTickets.add(text);
+                showScanFeedback(result.message, result.alreadyPresent ? 'notice' : 'success');
+            } catch (error) {
+                showScanFeedback(error.message || 'Unable to check in this ticket. Try scanning again.', 'error');
+                console.error(error);
+            } finally {
+                scanInProgress = false;
+            }
         });
     </script>
 @else
