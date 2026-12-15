@@ -8,7 +8,7 @@ Route::view('/login', 'login')->name('login')->middleware('guest');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 Route::middleware(['auth', PreventBackHistory::class])->group(function () {
-    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/scan', [CheckInController::class, 'scan']);
     Route::post('/check-in', [CheckInController::class, 'confirm']);
     Route::post('/check-in/scan', [CheckInController::class, 'scanTicket'])->middleware('throttle:120,1');

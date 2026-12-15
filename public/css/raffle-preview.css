@@ -243,6 +243,13 @@ body {
     margin-left: 0;
 }
 
+.stage-credit .developer-credit-container {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
 .stage-credit a {
     color: inherit;
     text-decoration: none;

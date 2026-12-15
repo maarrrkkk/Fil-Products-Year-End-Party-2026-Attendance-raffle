@@ -35,7 +35,7 @@
 
                 <div class="header-actions">
                     <span class="user-label">{{ auth()->user()->name }}</span>
-                    <form method="post" action="{{ url('/logout') }}">
+                    <form method="post" action="{{ route('logout', [], false) }}">
                         @csrf
                         <button class="button button-quiet button-small" type="submit">Log out</button>
                     </form>
@@ -101,8 +101,8 @@
     @endauth
 
     <footer class="site-footer">
-        <span>FIL Products</span>
-        <span>Year-end celebration 2026</span>
+        <span class="footer-brand">FIL Products</span>
+        <span class="footer-event">Year-end celebration 2026</span>
         @include('partials.developer-credit')
     </footer>
 </div>

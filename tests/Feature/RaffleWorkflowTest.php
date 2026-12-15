@@ -56,7 +56,10 @@ test('staff can select an employee and complete the draw using a raffle number',
 test('authenticated pages are not cached and logout prevents dashboard access', function () {
     $user = User::factory()->create();
 
-    $response = $this->actingAs($user)->get('/scan')->assertOk();
+    $response = $this->actingAs($user)
+        ->get('http://127.0.0.1:8000/scan')
+        ->assertOk()
+        ->assertSee('action="/logout"', false);
     expect($response->headers->get('Cache-Control'))->toContain('no-store')
         ->and($response->headers->get('Cache-Control'))->toContain('private')
         ->and($response->headers->get('Pragma'))->toBe('no-cache');
@@ -70,6 +73,8 @@ test('shared layout displays a transparent developer credit', function () {
         ->assertOk()
         ->assertSee('Developed by')
         ->assertSee('John Mark Aguilar')
+        ->assertSee('class="footer-event"', false)
+        ->assertSee('developer-credit-container', false)
         ->assertSee('href="https://john-mark-aguilar-portfolio.vercel.app/"', false);
 });
 
@@ -124,6 +129,8 @@ test('raffle stage shares the active draw with other staff and displays no draw 
         ->assertSee('Raffle Stage')
         ->assertSee('Enter fullscreen')
         ->assertSee('John Mark Aguilar')
+        ->assertSee('css/raffle-preview.css?v=', false)
+        ->assertSee('js/raffle-preview.js?v=', false)
         ->assertDontSee('Spin employee wheel')
         ->assertDontSee('Spin raffle number');
 

@@ -214,8 +214,10 @@ a:hover {
 
 .site-footer {
     width: min(100% - 40px, 1120px);
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 12px;
     margin: 0 auto;
     padding: 16px 0 24px;
     border-top: 1px solid var(--line);
@@ -223,8 +225,27 @@ a:hover {
     font-size: 12px;
 }
 
+.footer-brand {
+    justify-self: start;
+}
+
+.footer-event {
+    justify-self: center;
+    text-align: center;
+}
+
+.developer-credit-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-self: end;
+    gap: 4px;
+    text-align: center;
+}
+
 .developer-credit {
-    margin-left: auto;
+    margin-left: 0;
+    white-space: nowrap;
 }
 
 .developer-credit a {
@@ -1038,7 +1059,36 @@ button:disabled {
     white-space: nowrap;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
+    .site-footer {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        gap: 8px;
+        text-align: center;
+    }
+
+    .footer-brand,
+    .footer-event,
+    .developer-credit-container {
+        justify-self: center;
+    }
+
+    .action-dialog-content {
+        padding: 21px 17px;
+    }
+
+    .dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .dialog-actions .button {
+        width: 100%;
+    }
+
+    .form-grid-edit {
+        grid-template-columns: 1fr;
+    }
+
     .site-header-inner {
         width: 100%;
         min-height: auto;
@@ -1055,7 +1105,6 @@ button:disabled {
     .brand-mark {
         width: 38px;
         height: 38px;
-        border-radius: 11px;
     }
 
     .header-actions {
@@ -1270,22 +1319,6 @@ button:disabled {
         width: 100%;
     }
 
-    .action-dialog-content {
-        padding: 21px 17px;
-    }
-
-    .dialog-actions {
-        flex-direction: column-reverse;
-    }
-
-    .dialog-actions .button {
-        width: 100%;
-    }
-
-    .form-grid-edit {
-        grid-template-columns: 1fr;
-    }
-
     .employee-actions,
     .prize-actions {
         width: 100%;
@@ -1331,10 +1364,6 @@ button:disabled {
         padding-inline: 9px;
     }
 
-    .site-footer {
-        flex-direction: column;
-        gap: 3px;
-    }
 }
 
 @media (prefers-reduced-motion: reduce) {

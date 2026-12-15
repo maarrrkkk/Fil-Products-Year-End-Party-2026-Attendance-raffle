@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/raffle-preview.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/raffle-preview.css') }}?v={{ filemtime(public_path('css/raffle-preview.css')) }}">
 </head>
 <body data-state-url="{{ route('raffle.preview.state') }}">
     <header class="stage-header">
@@ -65,6 +65,6 @@
     </button>
 
     <script id="initial-raffle-state" type="application/json">@json($initialState)</script>
-    <script src="{{ asset('js/raffle-preview.js') }}" defer></script>
+    <script src="{{ asset('js/raffle-preview.js') }}?v={{ filemtime(public_path('js/raffle-preview.js')) }}" defer></script>
 </body>
 </html>
