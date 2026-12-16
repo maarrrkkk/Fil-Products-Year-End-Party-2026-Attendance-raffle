@@ -14,6 +14,25 @@ Staff and admins add raffle numbers by quantity from the Raffle page. Each draw 
 
 Staff and admins can edit employee records and manage the raffle numbers. Deletion requires the current account password. Normal employee deletion is blocked when tickets, check-ins, or raffle records are linked; double-click the same Delete button to force-delete the employee and those records. A linked raffle number is then available again. Numbers assigned in a draw cannot be deleted. The employee roster shows attendance and raffle-win status.
 
+## Build a cPanel deployment folder
+
+Run this from the project root:
+
+```sh
+php artisan deploy:cpanel
+```
+
+The command creates `storage/app/cpanel-public_html`. Upload the contents of
+that folder to the subdomain's `public_html` directory. The Laravel application
+is placed in a protected `laravel` subdirectory; the generated root entry point
+and `.htaccess` files route requests while denying direct access to application
+files.
+
+The package excludes the local `.env`, local database, development dependencies,
+and test files. It installs production Composer dependencies and includes
+`CPANEL-INSTALL.txt` with setup steps. Review that file before uploading. If the
+generated folder already exists, use `php artisan deploy:cpanel --force` to
+replace that generated folder.
 
 Login account of this website:
 
