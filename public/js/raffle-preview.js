@@ -3,6 +3,7 @@ const initialStateElement = document.getElementById('initial-raffle-state');
 const employeeCarousel = document.querySelector('[data-carousel="employee"]');
 const numberCarousel = document.querySelector('[data-carousel="number"]');
 const stageStatus = document.getElementById('stage-status');
+const raffleTypeLabel = document.getElementById('raffle-type-label');
 const fullscreenToggle = document.getElementById('fullscreen-toggle');
 const fullscreenLabel = document.getElementById('fullscreen-label');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,6 +136,7 @@ async function handleState(nextState) {
     currentState = nextState;
     employeePool = nextState.availableEmployees || employeePool;
     numberCeiling = Number(nextState.numberCeiling || numberCeiling);
+    raffleTypeLabel.textContent = nextState.raffleLabel || nextState.activeRaffleLabel || 'Raffle';
 
     if (nextId > previousId) {
         if (nextState.employeeName) {

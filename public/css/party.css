@@ -992,6 +992,46 @@ button:disabled {
     overflow-wrap: anywhere;
 }
 
+.reset-options {
+    display: grid;
+    gap: 9px;
+    margin: 18px 0;
+}
+
+.reset-option {
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fbfcfb;
+    cursor: pointer;
+}
+
+.reset-option input {
+    width: 17px;
+    height: 17px;
+    margin: 2px 0 0;
+    accent-color: var(--pine-700);
+}
+
+.reset-option span {
+    display: grid;
+    gap: 3px;
+}
+
+.reset-option strong {
+    color: var(--ink-900);
+    font-size: 13px;
+}
+
+.reset-option small {
+    color: var(--ink-500);
+    font-size: 12px;
+}
+
 .dialog-actions {
     display: flex;
     justify-content: flex-end;

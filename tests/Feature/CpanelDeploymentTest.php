@@ -28,6 +28,7 @@ test('cpanel deployment command builds a protected public_html package without l
     expect(file_exists($output.'/index.php'))->toBeTrue()
         ->and(file_exists($output.'/.htaccess'))->toBeTrue()
         ->and(file_exists($output.'/laravel/.htaccess'))->toBeTrue()
+        ->and(file_exists($output.'/laravel/config/dompdf.php'))->toBeTrue()
         ->and(file_exists($output.'/laravel/routes/web.php'))->toBeTrue()
         ->and(file_exists($output.'/laravel/composer.lock'))->toBeTrue()
         ->and(file_exists($output.'/laravel/.env'))->toBeFalse()

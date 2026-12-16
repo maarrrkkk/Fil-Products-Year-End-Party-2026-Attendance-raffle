@@ -203,7 +203,7 @@ test('force deleting a pending raffle employee clears the draw session for the n
     $this->get('/raffle')->assertOk();
     $this->post('/raffle/employee')
         ->assertRedirect('/raffle')
-        ->assertSessionHas('ok', 'Employee selected. The employee can now spin for a raffle number.');
+        ->assertSessionHas('ok', 'Grand raffle employee selected. Spin for a raffle number.');
 
     expect(Winner::where('employee_id', $remainingEmployee->id)->exists())->toBeTrue()
         ->and(Prize::find($prize->id))->not->toBeNull();

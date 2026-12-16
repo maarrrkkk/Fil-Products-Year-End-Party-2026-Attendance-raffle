@@ -8,11 +8,117 @@ use Illuminate\Support\Str;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Table;
+use PhpOffice\PhpSpreadsheet\Worksheet\Table\TableStyle;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class EmployeeController extends Controller
 {
     public function index() {
-        return view('employees', ['employees' => Employee::with('ticket', 'attendance', 'winner')->orderBy('branch')->orderBy('name')->get()]);
+        return view('employees', ['employees' => Employee::with('ticket', 'attendance', 'winners.prizeRecord')->orderBy('branch')->orderBy('name')->get()]);
+    }
+
+    public function export()
+    {
+        $employees = Employee::with(['ticket', 'attendance.scanner', 'winners.prizeRecord'])
+            ->orderBy('branch')
+            ->orderBy('name')
+            ->get();
+
+        $headers = [
+            'Employee ID',
+            'Department',
+            'Name',
+            'Position',
+            'Branch',
+            'Ticket Status',
+            'Attendance Status',
+            'Checked In At',
+            'Checked In By',
+            'Gift Raffle Status',
+            'Gift Raffle Number',
+            'Gift Win Date/Time',
+            'Grand Raffle Status',
+            'Grand Raffle Number',
+            'Grand Win Date/Time',
+        ];
+
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getProperties()
+            ->setCreator('FIL Products')
+            ->setTitle('Employee Attendance and Raffle Results');
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Employee Status');
+        $sheet->fromArray($headers, null, 'A1');
+        $lastColumn = Coordinate::stringFromColumnIndex(count($headers));
+
+        foreach ($employees as $index => $employee) {
+            $giftWinner = $employee->winners->firstWhere('raffle_type', 'gift');
+            $grandWinner = $employee->winners->firstWhere('raffle_type', 'grand');
+            $attendance = $employee->attendance;
+            $values = [
+                $employee->employee_no,
+                $employee->department,
+                $employee->name,
+                $employee->position,
+                $employee->branch,
+                $employee->ticket ? 'Issued' : 'Not issued',
+                $attendance ? 'Present' : 'Not checked in',
+                $attendance?->created_at?->timezone('Asia/Manila')->format('Y-m-d H:i:s'),
+                $attendance?->scanner?->name,
+                $this->raffleWinnerStatus($giftWinner),
+                $giftWinner?->prizeRecord?->number,
+                $giftWinner && $giftWinner->prize !== 'Pending'
+                    ? $giftWinner->updated_at?->timezone('Asia/Manila')->format('Y-m-d H:i:s')
+                    : null,
+                $this->raffleWinnerStatus($grandWinner),
+                $grandWinner?->prizeRecord?->number,
+                $grandWinner && $grandWinner->prize !== 'Pending'
+                    ? $grandWinner->updated_at?->timezone('Asia/Manila')->format('Y-m-d H:i:s')
+                    : null,
+            ];
+            $row = $index + 2;
+
+            foreach ($values as $columnIndex => $value) {
+                if ($value !== null) {
+                    $column = Coordinate::stringFromColumnIndex($columnIndex + 1);
+                    $sheet->setCellValueExplicit($column.$row, (string) $value, DataType::TYPE_STRING);
+                }
+            }
+        }
+
+        $lastRow = max(1, $employees->count() + 1);
+        $sheet->freezePane('A2');
+        $sheet->getStyle("A1:{$lastColumn}1")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A1:{$lastColumn}1")->getFill()
+            ->setFillType(Fill::FILL_SOLID)
+            ->getStartColor()->setRGB('4B1717');
+
+        for ($columnIndex = 1; $columnIndex <= count($headers); $columnIndex++) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($columnIndex))->setAutoSize(true);
+        }
+
+        if ($employees->isNotEmpty()) {
+            $table = new Table("A1:{$lastColumn}{$lastRow}", 'EmployeeRaffleStatus');
+            $table->setStyle((new TableStyle())
+                ->setTheme(TableStyle::TABLE_STYLE_MEDIUM2)
+                ->setShowRowStripes(true));
+            $sheet->addTable($table);
+        } else {
+            $sheet->setAutoFilter("A1:{$lastColumn}1");
+        }
+
+        $filename = 'employee-attendance-raffle-'.now()->format('Ymd-His').'.xlsx';
+
+        return response()->streamDownload(
+            static fn () => (new Xlsx($spreadsheet))->save('php://output'),
+            $filename,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
     }
 
     public function attendanceState()
@@ -74,14 +180,14 @@ class EmployeeController extends Controller
             $employee = Employee::query()->lockForUpdate()->findOrFail($employee->id);
             $hasLinkedRecords = $employee->ticket()->exists()
                 || $employee->attendance()->exists()
-                || $employee->winner()->exists();
+                || $employee->winners()->exists();
 
             if ($hasLinkedRecords && !$force) {
                 return false;
             }
 
             if ($force) {
-                $employee->winner()->delete();
+                $employee->winners()->delete();
                 $employee->ticket()->delete();
                 $employee->attendance()->delete();
             }
@@ -187,5 +293,14 @@ class EmployeeController extends Controller
         if ($e->ticket()->exists()) return; // keep printed tickets valid
         do { $pin = (string) random_int(100000, 999999); } while (Ticket::where('pin', $pin)->exists());
         $e->ticket()->create(['token' => (string) Str::uuid(), 'pin' => $pin]);
+    }
+
+    private function raffleWinnerStatus(?\App\Models\Winner $winner): string
+    {
+        if (!$winner) {
+            return 'Not drawn';
+        }
+
+        return $winner->prize === 'Pending' ? 'Draw in progress' : 'Won';
     }
 }

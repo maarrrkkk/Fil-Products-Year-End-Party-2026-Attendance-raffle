@@ -8,6 +8,7 @@
         <p>Manage your attendee list, prepare QR tickets, and check attendance status.</p>
     </div>
     <div class="toolbar">
+        <a class="button button-secondary" href="{{ route('employees.export') }}">Export Excel (.xlsx)</a>
         <form method="post" action="{{ url('/employees/generate-all') }}">
             @csrf
             <button class="button button-secondary" type="submit">Generate missing QR tickets</button>
@@ -99,9 +100,11 @@
     </div>
     <div class="table-wrap">
         <table class="responsive-table">
-            <thead><tr><th>ID</th><th>Department</th><th>Name</th><th>Position</th><th>Branch</th><th>Ticket</th><th>Attendance</th><th>Raffle</th><th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th><th>Department</th><th>Name</th><th>Position</th><th>Branch</th><th>Ticket</th><th>Attendance</th><th>Gift raffle</th><th>Grand raffle</th><th>Actions</th></tr></thead>
             <tbody>
             @forelse($employees as $e)
+                @php($giftWinner = $e->winners->firstWhere('raffle_type', 'gift'))
+                @php($grandWinner = $e->winners->firstWhere('raffle_type', 'grand'))
                 <tr data-employee-id="{{ $e->id }}">
                     <td data-label="No.">{{ $e->employee_no }}</td>
                     <td data-label="Department">{{ $e->department ?: '—' }}</td>
@@ -123,10 +126,19 @@
                             {{ $e->attendance ? 'Present' : 'Not checked in' }}
                         </span>
                     </td>
-                    <td data-label="Raffle">
-                        @if($e->winner && $e->winner->prize !== 'Pending')
-                            <span class="status-pill status-pill-gold">Won</span>
-                        @elseif($e->winner)
+                    <td data-label="Gift raffle">
+                        @if($giftWinner && $giftWinner->prize !== 'Pending')
+                            <span class="status-pill status-pill-gold">Won #{{ $giftWinner->prizeRecord?->number }}</span>
+                        @elseif($giftWinner)
+                            <span class="status-pill status-pill-muted">Draw in progress</span>
+                        @else
+                            <span class="status-pill status-pill-muted">Not drawn</span>
+                        @endif
+                    </td>
+                    <td data-label="Grand raffle">
+                        @if($grandWinner && $grandWinner->prize !== 'Pending')
+                            <span class="status-pill status-pill-gold">Won #{{ $grandWinner->prizeRecord?->number }}</span>
+                        @elseif($grandWinner)
                             <span class="status-pill status-pill-muted">Draw in progress</span>
                         @else
                             <span class="status-pill status-pill-muted">Not drawn</span>
@@ -136,7 +148,7 @@
                         @php($blockers = array_filter([
                             $e->ticket ? 'QR ticket issued' : null,
                             $e->attendance ? 'check-in recorded' : null,
-                            $e->winner ? 'raffle draw linked' : null,
+                            $e->winners->isNotEmpty() ? 'raffle draw linked' : null,
                         ]))
                         <div class="employee-actions">
                             <button class="button button-secondary" type="button"
@@ -161,7 +173,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td class="empty-state" colspan="9">No employees yet. Add an employee or import a CSV above.</td></tr>
+                <tr><td class="empty-state" colspan="10">No employees yet. Add an employee or import a CSV above.</td></tr>
             @endforelse
             </tbody>
         </table>

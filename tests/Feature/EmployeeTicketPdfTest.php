@@ -8,6 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 uses(RefreshDatabase::class);
 
 test('an employee ticket can be rendered as a printable PDF', function () {
+    config(['dompdf.public_path' => dirname(base_path())]);
+
     $user = User::factory()->create();
     $employee = Employee::create([
         'employee_no' => 'E-200',

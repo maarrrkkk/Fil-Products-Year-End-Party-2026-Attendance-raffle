@@ -16,21 +16,26 @@ function prizeManagementUser(): User
     ]);
 }
 
-test('staff can add any positive quantity of raffle numbers starting from an empty list', function () {
+test('staff can add independent gift and grand raffle number sequences', function () {
     $staff = prizeManagementUser();
 
     $this->actingAs($staff)
-        ->post('/raffle/prizes', ['quantity' => 3])
+        ->post('/raffle/prizes', ['raffle_type' => 'grand', 'quantity' => 3])
         ->assertRedirect()
-        ->assertSessionHas('ok', 'Added 3 raffle numbers.');
+        ->assertSessionHas('ok', 'Added 3 Grand raffle numbers.');
 
-    expect(Prize::orderBy('id')->pluck('id')->all())->toBe([1, 2, 3]);
+    expect(Prize::where('raffle_type', 'grand')->orderBy('number')->pluck('number')->all())->toBe([1, 2, 3]);
 
-    $this->post('/raffle/prizes', ['quantity' => 2])
+    $this->post('/raffle/prizes', ['raffle_type' => 'grand', 'quantity' => 2])
         ->assertRedirect()
-        ->assertSessionHas('ok', 'Added 2 raffle numbers.');
+        ->assertSessionHas('ok', 'Added 2 Grand raffle numbers.');
 
-    expect(Prize::orderBy('id')->pluck('id')->all())->toBe([1, 2, 3, 4, 5]);
+    $this->post('/raffle/prizes', ['raffle_type' => 'gift', 'quantity' => 2])
+        ->assertRedirect()
+        ->assertSessionHas('ok', 'Added 2 Gift raffle numbers.');
+
+    expect(Prize::where('raffle_type', 'grand')->orderBy('number')->pluck('number')->all())->toBe([1, 2, 3, 4, 5])
+        ->and(Prize::where('raffle_type', 'gift')->orderBy('number')->pluck('number')->all())->toBe([1, 2]);
 });
 
 test('staff can password-confirm deletion of unclaimed raffle numbers', function () {
@@ -47,7 +52,7 @@ test('staff can password-confirm deletion of unclaimed raffle numbers', function
 
     $this->delete(route('raffle.prizes.destroy', $prize), ['password' => 'CurrentPass123!'])
         ->assertRedirect()
-        ->assertSessionHas('ok', 'Raffle number deleted.');
+        ->assertSessionHas('ok', 'Grand raffle number deleted.');
 
     expect(Prize::find($prize->id))->toBeNull();
 });
@@ -80,15 +85,15 @@ test('raffle page displays only number slots and lets staff add numbers when the
     $this->actingAs($staff)
         ->get('/raffle')
         ->assertOk()
-        ->assertSee('How many numbers to add?')
-        ->assertSee('No raffle numbers yet')
-        ->assertSee('Add raffle numbers')
+        ->assertSee('How many grand raffle numbers to add?')
+        ->assertSee('No numbers added to this raffle yet.')
+        ->assertSee('Add Grand raffle numbers')
         ->assertDontSee('Prize name')
         ->assertDontSee('Show prize name');
 
-    $this->post('/raffle/prizes', ['quantity' => 1])
+    $this->post('/raffle/prizes', ['raffle_type' => 'grand', 'quantity' => 1])
         ->assertRedirect()
-        ->assertSessionHas('ok', 'Added 1 raffle number.');
+        ->assertSessionHas('ok', 'Added 1 Grand raffle number.');
 
     $this->get('/raffle')
         ->assertOk()

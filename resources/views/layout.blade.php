@@ -91,11 +91,62 @@
             </div>
         </dialog>
 
+        <dialog class="action-dialog" id="reset-dialog" aria-labelledby="reset-dialog-title">
+            <div class="action-dialog-content">
+                <form method="post" action="{{ route('raffle.reset') }}" id="reset-form">
+                    @csrf
+                    <section id="reset-warning-stage">
+                        <span class="eyebrow">Reset event records</span>
+                        <h2 id="reset-dialog-title">Reset attendance and raffle results?</h2>
+                        <p class="dialog-copy">This clears all attendance and Gift/Grand raffle results. Configured raffle numbers and employee records are kept unless you select an additional option.</p>
+                        <div class="reset-options">
+                            <label class="reset-option">
+                                <input type="checkbox" name="delete_employees" value="1" id="reset-delete-employees">
+                                <span><strong>Delete all employees</strong><small>Also deletes their QR tickets, attendance, and raffle results.</small></span>
+                            </label>
+                            <label class="reset-option">
+                                <input type="checkbox" name="delete_gift_pool" value="1" id="reset-delete-gift-pool">
+                                <span><strong>Delete Gift raffle numbers</strong><small>Removes the configured Gift raffle number pool.</small></span>
+                            </label>
+                            <label class="reset-option">
+                                <input type="checkbox" name="delete_grand_pool" value="1" id="reset-delete-grand-pool">
+                                <span><strong>Delete Grand raffle numbers</strong><small>Removes the configured Grand raffle number pool.</small></span>
+                            </label>
+                        </div>
+                        <div class="dialog-actions">
+                            <button class="button button-secondary" id="reset-cancel" type="button">Cancel</button>
+                            <button class="button button-danger" id="reset-continue" type="button">Continue to password</button>
+                        </div>
+                    </section>
+                    <section id="reset-password-stage" hidden>
+                        <span class="eyebrow">Identity confirmation</span>
+                        <h2>Confirm reset with your password</h2>
+                        <p class="dialog-copy">This reset cannot be undone. Enter your current account password to proceed.</p>
+                        <div class="field">
+                            <label for="reset-password">Current password</label>
+                            <input id="reset-password" name="password" type="password" autocomplete="current-password" required>
+                        </div>
+                        <div class="dialog-actions">
+                            <button class="button button-secondary" id="reset-back" type="button">Back</button>
+                            <button class="button button-danger" type="submit">Authenticate and reset</button>
+                        </div>
+                    </section>
+                </form>
+            </div>
+        </dialog>
+
         @if(session('delete_confirmation'))
             <div id="delete-confirmation-state"
                  data-url="{{ session('delete_confirmation.url') }}"
                  data-label="{{ session('delete_confirmation.label') }}"
                  data-force="{{ session('delete_confirmation.force') ? 'true' : 'false' }}"
+                 hidden></div>
+        @endif
+        @if(session('reset_confirmation'))
+            <div id="reset-confirmation-state"
+                 data-delete-employees="{{ session('reset_confirmation.delete_employees') ? 'true' : 'false' }}"
+                 data-delete-gift-pool="{{ session('reset_confirmation.delete_gift_pool') ? 'true' : 'false' }}"
+                 data-delete-grand-pool="{{ session('reset_confirmation.delete_grand_pool') ? 'true' : 'false' }}"
                  hidden></div>
         @endif
     @endauth
@@ -167,6 +218,56 @@
             true,
             deleteConfirmationState.dataset.force === 'true'
         );
+    }
+
+    const resetDialog = document.getElementById('reset-dialog');
+    const resetWarningStage = document.getElementById('reset-warning-stage');
+    const resetPasswordStage = document.getElementById('reset-password-stage');
+    const resetPassword = document.getElementById('reset-password');
+    const resetForm = document.getElementById('reset-form');
+    const resetOptions = {
+        delete_employees: document.getElementById('reset-delete-employees'),
+        delete_gift_pool: document.getElementById('reset-delete-gift-pool'),
+        delete_grand_pool: document.getElementById('reset-delete-grand-pool'),
+    };
+
+    function openResetDialog(passwordStage = false, options = {}) {
+        resetWarningStage.hidden = passwordStage;
+        resetPasswordStage.hidden = !passwordStage;
+        Object.entries(resetOptions).forEach(([name, checkbox]) => {
+            checkbox.checked = Boolean(options[name]);
+        });
+        resetPassword.value = '';
+        resetDialog.showModal();
+        if (passwordStage) {
+            resetPassword.focus();
+        }
+    }
+
+    document.querySelectorAll('[data-open-reset-dialog]').forEach(button => {
+        button.addEventListener('click', () => openResetDialog());
+    });
+
+    resetDialog.addEventListener('cancel', event => event.preventDefault());
+    document.getElementById('reset-cancel').addEventListener('click', () => resetDialog.close());
+    document.getElementById('reset-continue').addEventListener('click', () => {
+        resetWarningStage.hidden = true;
+        resetPasswordStage.hidden = false;
+        resetPassword.focus();
+    });
+    document.getElementById('reset-back').addEventListener('click', () => {
+        resetPasswordStage.hidden = true;
+        resetWarningStage.hidden = false;
+        resetPassword.value = '';
+    });
+
+    const resetConfirmationState = document.getElementById('reset-confirmation-state');
+    if (resetConfirmationState) {
+        openResetDialog(true, {
+            delete_employees: resetConfirmationState.dataset.deleteEmployees === 'true',
+            delete_gift_pool: resetConfirmationState.dataset.deleteGiftPool === 'true',
+            delete_grand_pool: resetConfirmationState.dataset.deleteGrandPool === 'true',
+        });
     }
 </script>
 @endauth

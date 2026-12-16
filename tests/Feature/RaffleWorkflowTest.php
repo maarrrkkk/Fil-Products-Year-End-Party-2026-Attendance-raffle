@@ -38,15 +38,15 @@ test('staff can select an employee and complete the draw using a raffle number',
 
     $winner->refresh();
     expect($winner->prize_id)->toBe($prize->id)
-        ->and($winner->prize)->toBe('#'.$prize->id);
+        ->and($winner->prize)->toBe('#'.$prize->number);
 
     $this->get('/raffle')
         ->assertOk()
         ->assertSee('Raffle number')
-        ->assertSee('#'.$prize->id)
+        ->assertSee('#'.$prize->number)
         ->assertDontSee('Show prize name');
 
-    expect($winner->fresh()->prize)->toBe('#'.$prize->id);
+    expect($winner->fresh()->prize)->toBe('#'.$prize->number);
     $this->get('/raffle')
         ->assertOk()
         ->assertSee('All checked-in employees have been selected')
@@ -138,7 +138,7 @@ test('raffle stage shares the active draw with other staff and displays no draw 
 
     $this->getJson('/raffle/preview/state')
         ->assertJsonPath('employeeName', 'Stage Employee')
-        ->assertJsonPath('number', Prize::first()->id)
+        ->assertJsonPath('number', Prize::first()->number)
         ->assertJsonPath('pending', false);
 });
 

@@ -1,5 +1,9 @@
 <?php
-use App\Http\Controllers\{AuthController, CheckInController, EmployeeController, RaffleController};
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CheckInController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\RaffleController;
 use App\Http\Middleware\PreventBackHistory;
 use Illuminate\Support\Facades\Route;
 
@@ -13,6 +17,7 @@ Route::middleware(['auth', PreventBackHistory::class])->group(function () {
     Route::post('/check-in', [CheckInController::class, 'confirm']);
     Route::post('/check-in/scan', [CheckInController::class, 'scanTicket'])->middleware('throttle:120,1');
     Route::get('/employees', [EmployeeController::class, 'index']);
+    Route::get('/employees/export', [EmployeeController::class, 'export'])->name('employees.export');
     Route::get('/employees/attendance-state', [EmployeeController::class, 'attendanceState'])->name('employees.attendance-state');
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
@@ -28,5 +33,6 @@ Route::middleware(['auth', PreventBackHistory::class])->group(function () {
     Route::post('/raffle/employee', [RaffleController::class, 'drawEmployee']);
     Route::post('/raffle/prize', [RaffleController::class, 'drawPrize']);
     Route::post('/raffle/prizes', [RaffleController::class, 'storePrize'])->middleware('throttle:5,1');
+    Route::post('/raffle/reset', [RaffleController::class, 'reset'])->name('raffle.reset')->middleware('throttle:5,1');
     Route::delete('/raffle/prizes/{prize}', [RaffleController::class, 'destroyPrize'])->name('raffle.prizes.destroy')->middleware('throttle:5,1');
 });

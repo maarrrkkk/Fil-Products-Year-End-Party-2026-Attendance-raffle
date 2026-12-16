@@ -22,7 +22,7 @@
 
     <main class="stage-main">
         <div class="stage-heading">
-            <span class="stage-kicker">Good luck to everyone</span>
+            <span class="stage-kicker" id="raffle-type-label">{{ $initialState['raffleLabel'] }}</span>
             <h1>Raffle Draw</h1>
         </div>
 
