@@ -113,12 +113,26 @@ class EmployeeController extends Controller
         }
 
         $filename = 'employee-attendance-raffle-'.now()->format('Ymd-His').'.xlsx';
+        $temporaryPath = tempnam(storage_path('app'), 'employee-export-');
+        if ($temporaryPath === false) {
+            throw new \RuntimeException('Unable to create the employee export file.');
+        }
 
-        return response()->streamDownload(
-            static fn () => (new Xlsx($spreadsheet))->save('php://output'),
+        $fileReady = false;
+        try {
+            (new Xlsx($spreadsheet))->save($temporaryPath);
+            $fileReady = true;
+        } finally {
+            if (! $fileReady && is_file($temporaryPath)) {
+                unlink($temporaryPath);
+            }
+        }
+
+        return response()->download(
+            $temporaryPath,
             $filename,
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
-        );
+        )->deleteFileAfterSend(true);
     }
 
     public function attendanceState()

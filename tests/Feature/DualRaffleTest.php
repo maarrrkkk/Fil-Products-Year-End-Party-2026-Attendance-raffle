@@ -206,12 +206,16 @@ test('employee export is an xlsx workbook with separate gift and grand statuses'
     $response = $this->actingAs($staff)
         ->get('/employees/export')
         ->assertOk()
-        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->assertHeader('content-disposition');
 
-    $path = tempnam(sys_get_temp_dir(), 'employee-export-');
-    file_put_contents($path, $response->streamedContent());
+    $path = $response->baseResponse->getFile()->getPathname();
 
     try {
+        $archive = new ZipArchive;
+        expect($archive->open($path, ZipArchive::CHECKCONS))->toBeTrue();
+        $archive->close();
+
         $sheet = IOFactory::load($path)->getActiveSheet();
         expect($sheet->getCell('A1')->getValue())->toBe('Employee ID')
             ->and($sheet->getCell('J1')->getValue())->toBe('Gift Raffle Status')
