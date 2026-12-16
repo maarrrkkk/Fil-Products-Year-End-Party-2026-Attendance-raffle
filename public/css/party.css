@@ -736,6 +736,7 @@ button:disabled {
 .status-pill-muted {
     background: #f1f3f1;
     color: #66736c;
+    white-space: nowrap;
 }
 
 .status-pill-gold {
@@ -1143,7 +1144,7 @@ button:disabled {
     }
 
     .page-main {
-        width: min(100% - 28px, 1120px);
+        width: min(100% - 28px, 1445px);
     }
 
     .page-main-app {

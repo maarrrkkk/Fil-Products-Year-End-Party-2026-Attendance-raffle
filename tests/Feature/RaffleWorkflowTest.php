@@ -141,3 +141,18 @@ test('raffle stage shares the active draw with other staff and displays no draw 
         ->assertJsonPath('number', Prize::first()->id)
         ->assertJsonPath('pending', false);
 });
+
+test('authenticated read-only users can load the raffle stage and its state', function () {
+    $viewer = User::factory()->create(['role' => 'viewer']);
+
+    $this->actingAs($viewer)
+        ->get('/raffle/preview')
+        ->assertOk()
+        ->assertSee('Raffle Stage');
+
+    $this->getJson('/raffle/preview/state')->assertOk();
+
+    auth()->logout();
+    $this->get('/raffle/preview')->assertRedirect('/login');
+    $this->getJson('/raffle/preview/state')->assertUnauthorized();
+});

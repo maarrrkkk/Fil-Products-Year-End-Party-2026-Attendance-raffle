@@ -24,17 +24,13 @@ class RaffleController extends Controller
         ]);
     }
 
-    public function preview(Request $r)
+    public function preview()
     {
-        $this->authorizeRaffle($r);
-
         return view('raffle-preview', ['initialState' => $this->previewStateData()]);
     }
 
-    public function previewState(Request $r)
+    public function previewState()
     {
-        $this->authorizeRaffle($r);
-
         return response()->json($this->previewStateData());
     }
 

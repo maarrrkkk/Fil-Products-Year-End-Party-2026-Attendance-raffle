@@ -11,6 +11,7 @@ let currentState = JSON.parse(initialStateElement.textContent);
 let employeePool = currentState.availableEmployees || [];
 let numberCeiling = Number(currentState.numberCeiling || 0);
 let animationVersion = 0;
+let pollingStopped = false;
 
 function unique(items) {
     return [...new Set(items.filter(item => item !== null && item !== undefined && String(item) !== ''))];
@@ -182,6 +183,20 @@ async function pollState() {
             headers: { Accept: 'application/json' },
             cache: 'no-store',
         });
+
+        if (response.redirected) {
+            stageStatus.textContent = 'Your session expired. Sign in again, then reload the Raffle Stage.';
+            pollingStopped = true;
+            return;
+        }
+
+        if (response.status === 403) {
+            stageStatus.textContent = 'Raffle updates are blocked by the server. Please contact the administrator.';
+            pollingStopped = true;
+            console.error('Raffle state request was forbidden by the server.');
+            return;
+        }
+
         if (!response.ok) {
             throw new Error(`Raffle state request failed (${response.status}).`);
         }
@@ -190,11 +205,13 @@ async function pollState() {
         stageStatus.textContent = 'Connection lost. Reconnecting to raffle controls…';
         console.error(error);
     } finally {
-        setTimeout(pollState, 800);
+        if (!pollingStopped) {
+            setTimeout(pollState, 2000);
+        }
     }
 }
 
-setTimeout(pollState, 800);
+setTimeout(pollState, 2000);
 
 function updateFullscreenLabel() {
     const isFullscreen = Boolean(document.fullscreenElement);
