@@ -212,6 +212,9 @@ test('employee export is an xlsx workbook with separate gift and grand statuses'
     $path = $response->baseResponse->getFile()->getPathname();
 
     try {
+        $workbookBytes = file_get_contents($path);
+        expect(substr($workbookBytes, 0, 2))->toBe('PK');
+
         $archive = new ZipArchive;
         expect($archive->open($path, ZipArchive::CHECKCONS))->toBeTrue();
         $archive->close();
@@ -226,7 +229,14 @@ test('employee export is an xlsx workbook with separate gift and grand statuses'
             ->and($sheet->getCell('K2')->getValue())->toBe('1')
             ->and($sheet->getCell('M2')->getValue())->toBe('Won')
             ->and($sheet->getCell('N2')->getValue())->toBe('1');
+
+        ob_start();
+        $response->baseResponse->sendContent();
+        $downloadedBytes = ob_get_clean();
+        expect($downloadedBytes)->toBe($workbookBytes);
     } finally {
-        unlink($path);
+        if (is_file($path)) {
+            unlink($path);
+        }
     }
 });
